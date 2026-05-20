@@ -1,0 +1,652 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="SBI資産">
+<meta name="theme-color" content="#060d1a">
+<title>SBI資産ダッシュボード</title>
+<link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%23060d1a'/%3E%3Ctext y='.9em' font-size='80' x='10'%3E📈%3C/text%3E%3C/svg%3E">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  :root{
+    --bg:#060d1a;--bg2:#0a1628;--bg3:#0f1f38;--border:#1e3a5f;
+    --text:#e2e8f0;--muted:#94a3b8;--dim:#64748b;--faint:#475569;
+    --blue:#3b82f6;--green:#10b981;--red:#ef4444;--yellow:#f59e0b;--purple:#a78bfa;
+    --safe-top:env(safe-area-inset-top,0px);
+    --safe-bot:env(safe-area-inset-bottom,0px);
+  }
+  html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--text);font-family:'Hiragino Sans','Noto Sans JP',sans-serif}
+  #app{height:100%;display:flex;flex-direction:column;padding-top:var(--safe-top)}
+
+  /* ── ヘッダー ── */
+  #header{padding:12px 16px 8px;flex-shrink:0;background:var(--bg)}
+  #header h1{font-size:17px;font-weight:700;background:linear-gradient(135deg,#60a5fa,#a78bfa);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+  #header .sub{font-size:10px;color:var(--faint);margin-top:2px}
+
+  /* ── KPIバー ── */
+  #kpi{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:0 12px 8px;flex-shrink:0}
+  .kpi-card{background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:10px 12px}
+  .kpi-label{font-size:10px;color:var(--dim);margin-bottom:2px}
+  .kpi-value{font-size:16px;font-weight:700;font-family:'Courier New',monospace}
+  .kpi-sub{font-size:10px;color:var(--faint);margin-top:2px}
+
+  /* ── タブバー ── */
+  #tabbar{display:flex;gap:4px;padding:0 12px 8px;flex-shrink:0;overflow-x:auto;scrollbar-width:none}
+  #tabbar::-webkit-scrollbar{display:none}
+  .tab{padding:6px 12px;border-radius:6px;border:none;font-size:11px;font-weight:600;cursor:pointer;white-space:nowrap;font-family:inherit}
+  .tab.active{background:#1d4ed8;color:#fff}
+  .tab.inactive{background:var(--bg2);color:var(--dim)}
+
+  /* ── メインコンテンツ ── */
+  #main{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:0 12px;padding-bottom:calc(80px + var(--safe-bot))}
+
+  /* ── カード共通 ── */
+  .card{background:var(--bg2);border:1px solid var(--border);border-radius:12px;padding:14px;margin-bottom:10px}
+  .card-title{font-size:11px;color:var(--dim);margin-bottom:10px;font-weight:600}
+  .card-sub{font-size:10px;color:var(--faint);margin-bottom:10px}
+
+  /* ── ボトムバー ── */
+  #bottom{position:fixed;bottom:0;left:0;right:0;padding:10px 12px;padding-bottom:calc(10px + var(--safe-bot));background:var(--bg2);border-top:1px solid var(--border);display:flex;flex-direction:column;gap:8px;flex-shrink:0}
+  .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .btn{padding:9px 14px;border-radius:8px;border:none;font-size:12px;font-weight:600;cursor:pointer;font-family:inherit;flex-shrink:0}
+  .btn-blue{background:#1d4ed8;color:#fff}
+  .btn-green{background:#059669;color:#fff}
+  .btn-ghost{background:transparent;border:1px solid var(--border);color:var(--dim)}
+  input[type=file]{display:none}
+  input[type=date]{padding:7px 10px;border-radius:7px;border:1px solid var(--border);background:var(--bg3);color:var(--text);font-size:12px;font-family:inherit;min-width:0;flex:1}
+  #status{font-size:10px;color:var(--green);word-break:break-all}
+
+  /* ── テーブル ── */
+  .tbl{width:100%;border-collapse:collapse;font-size:11px}
+  .tbl th{padding:8px 10px;text-align:right;color:var(--dim);font-weight:600;font-size:10px;white-space:nowrap;background:var(--bg3);cursor:pointer}
+  .tbl th.left{text-align:left}
+  .tbl td{padding:8px 10px;text-align:right;color:var(--muted);font-family:'Courier New',monospace;border-top:1px solid var(--border)}
+  .tbl td.left{text-align:left;font-family:inherit}
+  .tbl tr.lot-row td{background:#07101f;color:var(--faint);font-size:10px;border-top:1px solid #0f2744}
+  .badge{font-size:9px;padding:2px 5px;border-radius:4px;display:inline-block}
+  .badge-spot{background:#0f2744;color:#60a5fa}
+  .badge-margin{background:#1a0f2e;color:var(--purple)}
+  .pos{color:var(--green);font-weight:700}
+  .neg{color:var(--red);font-weight:700}
+
+  /* ── 起点セレクト ── */
+  select{padding:5px 8px;border-radius:5px;border:1px solid var(--border);background:var(--bg3);color:var(--text);font-size:10px;font-family:inherit}
+
+  /* ── 凡例 ── */
+  .legend{display:flex;gap:12px;margin-bottom:10px;flex-wrap:wrap}
+  .legend-item{display:flex;align-items:center;gap:5px;font-size:10px;color:var(--muted)}
+  .legend-line{width:20px;height:2px;border-radius:1px}
+
+  /* ── 空状態 ── */
+  .empty{text-align:center;padding:40px 20px}
+  .empty-icon{font-size:32px;margin-bottom:10px}
+  .empty-title{font-size:13px;color:var(--blue);font-weight:600;margin-bottom:6px}
+  .empty-desc{font-size:11px;color:var(--faint);line-height:1.8}
+
+  /* ── フィルター ── */
+  #filter-bar{display:flex;gap:4px;margin-bottom:10px}
+  .filter-btn{padding:4px 10px;border-radius:5px;border:none;font-size:10px;font-weight:600;cursor:pointer;font-family:inherit}
+  .filter-btn.active{background:#0f2744;color:#60a5fa}
+  .filter-btn.inactive{background:transparent;color:var(--faint)}
+
+  canvas{display:block}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="header">
+    <div style="font-size:10px;letter-spacing:3px;color:var(--blue);margin-bottom:2px">SBI証券</div>
+    <h1>ポートフォリオダッシュボード</h1>
+    <div class="sub" id="header-sub">CSVを読み込んでください</div>
+  </div>
+
+  <div id="kpi" style="display:none">
+    <div class="kpi-card">
+      <div class="kpi-label">総評価額</div>
+      <div class="kpi-value" id="kpi-value" style="color:var(--blue)">—</div>
+      <div class="kpi-sub" id="kpi-cost">—</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">評価損益</div>
+      <div class="kpi-value" id="kpi-pnl">—</div>
+      <div class="kpi-sub" id="kpi-pct">—</div>
+    </div>
+  </div>
+
+  <div id="tabbar">
+    <button class="tab active" onclick="setTab('trend')">📈 推移</button>
+    <button class="tab inactive" onclick="setTab('overview')">📊 サマリー</button>
+    <button class="tab inactive" onclick="setTab('holdings')">📋 保有銘柄</button>
+    <button class="tab inactive" onclick="setTab('allocation')">🥧 配分</button>
+  </div>
+
+  <div id="main"></div>
+
+  <div id="bottom">
+    <div class="row">
+      <label class="btn btn-blue">📂 CSVを追加<input type="file" accept=".csv" multiple id="file-input"></label>
+      <button class="btn btn-ghost" onclick="clearCurrent()" id="clear-btn" style="display:none">クリア</button>
+    </div>
+    <div class="row" id="record-row" style="display:none">
+      <input type="date" id="date-input">
+      <button class="btn btn-green" onclick="recordToday()" id="record-btn">📌 記録</button>
+    </div>
+    <div id="status"></div>
+  </div>
+</div>
+
+<script>
+// ══════════════════════════════════════════════════════
+// STATE
+// ══════════════════════════════════════════════════════
+const STORAGE_KEY = "sbi_history_v3";
+let allRows = [], fileList = [], history = [], currentTab = "trend";
+let typeFilter = "all", sortKey = "totalValue", sortAsc = false;
+let expanded = null, baseDate = null, fetchingIndex = false;
+let charts = {};
+
+// ══════════════════════════════════════════════════════
+// INIT
+// ══════════════════════════════════════════════════════
+document.addEventListener("DOMContentLoaded", () => {
+  try { history = JSON.parse(localStorage.getItem(STORAGE_KEY)||"[]"); } catch{}
+  const today = new Date();
+  document.getElementById("date-input").value = today.toISOString().slice(0,10);
+  document.getElementById("file-input").addEventListener("change", e => addFiles(e.target.files));
+  render();
+});
+
+// ══════════════════════════════════════════════════════
+// CSV PARSE
+// ══════════════════════════════════════════════════════
+function detectSection(line) {
+  if(line.includes("株式（信用）")||line.includes("株式(信用)")) return "margin";
+  if(line.includes("株式（現物")||line.includes("株式(現物")) return "spot";
+  return null;
+}
+function parseCsv(text) {
+  const lines=text.split(/\r?\n/); const rows=[]; let section=null,inData=false;
+  for(const raw of lines){
+    const line=raw.trim(); if(!line) continue;
+    const sec=detectSection(line); if(sec){section=sec;inData=false;continue;}
+    if(line.includes("銘柄（コード）")||line.includes("銘柄(コード)")){inData=true;continue;}
+    if(!inData||!section) continue;
+    if(/^["']?(株式|合計|小計|評価額)/.test(line)) continue;
+    const cols=[]; let cur="",inQ=false;
+    for(let i=0;i<line.length;i++){const c=line[i];if(c==='"'){inQ=!inQ;continue;}if(c===','&&!inQ){cols.push(cur.trim());cur="";continue;}cur+=c;}
+    cols.push(cur.trim()); if(cols.length<10) continue;
+    const nameCol=cols[0];
+    if(!nameCol||/^(株式|合計|小計|評価額)/.test(nameCol)) continue;
+    const sp=nameCol.indexOf(" "); const code=sp>0?nameCol.slice(0,sp):nameCol; const name=sp>0?nameCol.slice(sp+1).trim():nameCol;
+    const n=s=>parseFloat((s||"").replace(/[+,]/g,""))||0;
+    if(section==="spot"){
+      const qty=n(cols[2]); if(qty<=0) continue;
+      rows.push({type:"spot",code,name,date:cols[1],qty,avgCost:n(cols[4]),price:n(cols[5]),dayChangePct:n(cols[7]),pnl:n(cols[8]),pnlPct:n(cols[9]),value:n(cols[10])});
+    } else {
+      if(cols.length<12) continue; const qty=n(cols[5]); if(qty<=0) continue; const price=n(cols[7]);
+      rows.push({type:"margin",code,name,date:cols[4],qty,avgCost:n(cols[6]),price,dayChangePct:n(cols[9]),pnl:n(cols[10]),pnlPct:n(cols[11]),value:price*qty});
+    }
+  }
+  return rows;
+}
+function aggregate(rows) {
+  const map=new Map();
+  for(const r of rows){
+    const k=`${r.code}_${r.type}`;
+    if(!map.has(k)) map.set(k,{code:r.code,name:r.name,type:r.type,price:r.price,dayChangePct:r.dayChangePct,totalQty:0,totalValue:0,totalPnl:0,totalCost:0,lots:[]});
+    const e=map.get(k);
+    e.totalQty+=r.qty; e.totalPnl+=r.pnl;
+    if(r.type==="spot"){e.totalValue+=r.value;e.totalCost+=r.avgCost*r.qty;}
+    else{e.totalValue+=r.pnl;}
+    e.lots.push({date:r.date,qty:r.qty,avgCost:r.avgCost,pnl:r.pnl,value:r.value});
+  }
+  return Array.from(map.values()).map(e=>({...e,
+    avgCost:e.type==="spot"&&e.totalQty>0?e.totalCost/e.totalQty:0,
+    pnlPct:e.type==="spot"?(e.totalCost>0?(e.totalPnl/e.totalCost)*100:0):(e.lots.reduce((s,l)=>s+l.avgCost*l.qty,0)>0?(e.totalPnl/e.lots.reduce((s,l)=>s+l.avgCost*l.qty,0))*100:0),
+  })).sort((a,b)=>b.totalValue-a.totalValue);
+}
+
+// ══════════════════════════════════════════════════════
+// FILE HANDLING
+// ══════════════════════════════════════════════════════
+async function addFiles(files) {
+  const arr=Array.from(files).filter(f=>f.name.toLowerCase().endsWith(".csv"));
+  if(!arr.length) return;
+  setStatus("読み込み中...");
+  for(const file of arr){
+    const buf = await file.arrayBuffer();
+    let text; try{text=new TextDecoder("shift-jis").decode(buf);}catch{text=new TextDecoder("utf-8").decode(buf);}
+    allRows=[...allRows,...parseCsv(text)];
+    if(!fileList.includes(file.name)) fileList.push(file.name);
+  }
+  setStatus(`追加完了: ${arr.map(f=>f.name).join("、")}`);
+  document.getElementById("clear-btn").style.display="";
+  document.getElementById("record-row").style.display="";
+  document.getElementById("file-input").value="";
+  render();
+}
+function clearCurrent(){
+  allRows=[]; fileList=[];
+  document.getElementById("clear-btn").style.display="none";
+  document.getElementById("record-row").style.display="none";
+  setStatus(""); render();
+}
+
+// ══════════════════════════════════════════════════════
+// RECORD / HISTORY
+// ══════════════════════════════════════════════════════
+async function recordToday(){
+  if(!allRows.length){setStatus("先にCSVを読み込んでください");return;}
+  const date=document.getElementById("date-input").value;
+  const h=aggregate(allRows);
+  const totalValue=h.reduce((s,x)=>s+x.totalValue,0);
+  const totalCost=h.filter(x=>x.type==="spot").reduce((s,x)=>s+x.totalCost,0);
+  const totalPnl=h.reduce((s,x)=>s+x.totalPnl,0);
+  fetchingIndex=true;
+  setStatus("🔍 日経平均・TOPIX を検索中...");
+  document.getElementById("record-btn").disabled=true;
+  const idx=await fetchIndexPrices(date);
+  fetchingIndex=false;
+  document.getElementById("record-btn").disabled=false;
+  const entry={date,totalValue,totalCost,totalPnl,pnlPct:totalCost>0?(totalPnl/totalCost)*100:0,nikkei:idx.nikkei,topix:idx.topix};
+  history=[...history.filter(e=>e.date!==date),entry].sort((a,b)=>a.date.localeCompare(b.date));
+  localStorage.setItem(STORAGE_KEY,JSON.stringify(history));
+  setStatus(`✓ ${date} 記録完了${idx.nikkei?` 日経${fmtComma(idx.nikkei)} TOPIX${fmtComma(idx.topix)}`:" (指数未取得)"}`);
+  render();
+}
+function deleteEntry(date){
+  history=history.filter(e=>e.date!==date);
+  localStorage.setItem(STORAGE_KEY,JSON.stringify(history));
+  render();
+}
+function updateIndex(date,field,val){
+  const v=parseFloat(val)||null;
+  history=history.map(e=>e.date===date?{...e,[field]:v}:e);
+  localStorage.setItem(STORAGE_KEY,JSON.stringify(history));
+  render();
+}
+function clearHistory(){
+  if(!confirm("履歴をすべて削除しますか？")) return;
+  history=[]; localStorage.setItem(STORAGE_KEY,"[]"); render();
+}
+
+// ══════════════════════════════════════════════════════
+// FETCH INDEX（Claude API + web_search）
+// ══════════════════════════════════════════════════════
+async function fetchIndexPrices(date){
+  const [y,m,d]=date.split("-");
+  const query=`${y}年${parseInt(m)}月${parseInt(d)}日 日経平均 TOPIX 終値`;
+  try{
+    const res=await fetch("https://api.anthropic.com/v1/messages",{
+      method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({
+        model:"claude-sonnet-4-20250514",max_tokens:300,
+        tools:[{type:"web_search_20250305",name:"web_search"}],
+        system:`株式市場データアシスタント。指定日の日経平均とTOPIX終値を調べJSON形式のみで返す。形式:{"nikkei":数値,"topix":数値} 見つからない場合はnull。JSONのみ、説明文なし。`,
+        messages:[{role:"user",content:query}]
+      })
+    });
+    const data=await res.json();
+    const text=data.content?.filter(c=>c.type==="text").map(c=>c.text).join("")||"";
+    const match=text.match(/\{[^{}]+\}/);
+    if(match){const obj=JSON.parse(match[0]);return{nikkei:obj.nikkei||null,topix:obj.topix||null};}
+  }catch(e){console.error(e);}
+  return{nikkei:null,topix:null};
+}
+
+// ══════════════════════════════════════════════════════
+// FORMAT
+// ══════════════════════════════════════════════════════
+const fmtY=n=>{const s=n<0?"-":"",a=Math.abs(n);return a>=1e8?`${s}¥${(a/1e8).toFixed(2)}億`:a>=1e4?`${s}¥${(a/1e4).toFixed(1)}万`:`${s}¥${a.toLocaleString()}`;};
+const fmtYF=n=>(n<0?"-":"")+"¥"+Math.abs(n).toLocaleString();
+const fmtComma=n=>n?n.toLocaleString():"—";
+const fmtM=n=>{const a=Math.abs(n);return a>=1e8?`${(n/1e8).toFixed(1)}億`:a>=1e4?`${(n/1e4).toFixed(0)}万`:n.toLocaleString();};
+const fmtP=n=>`${n>=0?"+":""}${n.toFixed(2)}%`;
+const pnlColor=n=>n>=0?"var(--green)":"var(--red)";
+const COLORS=["#3b82f6","#10b981","#f59e0b","#ef4444","#8b5cf6","#06b6d4","#84cc16","#f97316","#ec4899","#14b8a6","#a78bfa","#fb923c"];
+
+function setStatus(msg){document.getElementById("status").textContent=msg;}
+
+// ══════════════════════════════════════════════════════
+// TABS / RENDER
+// ══════════════════════════════════════════════════════
+function setTab(t){
+  currentTab=t;
+  document.querySelectorAll(".tab").forEach((b,i)=>{
+    const tabs=["trend","overview","holdings","allocation"];
+    b.className="tab "+(tabs[i]===t?"active":"inactive");
+  });
+  render();
+}
+
+function render(){
+  // KPI
+  const h=aggregate(allRows);
+  const filt=h.filter(x=>typeFilter==="all"||x.type===typeFilter);
+  const tv=filt.reduce((s,x)=>s+x.totalValue,0);
+  const tc=filt.filter(x=>x.type==="spot").reduce((s,x)=>s+x.totalCost,0);
+  const tp=filt.reduce((s,x)=>s+x.totalPnl,0);
+  const tpct=tc>0?(tp/tc)*100:0;
+  const spotCnt=h.filter(x=>x.type==="spot").length;
+  const marginCnt=h.filter(x=>x.type==="margin").length;
+
+  if(allRows.length>0){
+    document.getElementById("kpi").style.display="grid";
+    document.getElementById("kpi-value").textContent=fmtY(tv);
+    document.getElementById("kpi-cost").textContent=`現物元本 ${fmtY(tc)}`;
+    document.getElementById("kpi-pnl").textContent=fmtY(tp);
+    document.getElementById("kpi-pnl").style.color=pnlColor(tp);
+    document.getElementById("kpi-pct").textContent=fmtP(tpct);
+    document.getElementById("kpi-pct").style.color=pnlColor(tp);
+    document.getElementById("header-sub").textContent=`${allRows.length}ロット / 現物${spotCnt}銘柄・信用${marginCnt}銘柄`;
+  } else {
+    document.getElementById("kpi").style.display="none";
+    document.getElementById("header-sub").textContent="CSVを読み込んでください";
+  }
+
+  // destroy old charts
+  Object.values(charts).forEach(c=>{try{c.destroy();}catch{}});
+  charts={};
+
+  const main=document.getElementById("main");
+  main.innerHTML="";
+
+  if(currentTab==="trend") renderTrend(main);
+  else if(currentTab==="overview") renderOverview(main,filt,h);
+  else if(currentTab==="holdings") renderHoldings(main,filt);
+  else if(currentTab==="allocation") renderAllocation(main,filt);
+}
+
+// ══════════════════════════════════════════════════════
+// TREND TAB
+// ══════════════════════════════════════════════════════
+function renderTrend(main){
+  if(history.length===0){
+    main.innerHTML=`<div class="empty"><div class="empty-icon">📈</div><div class="empty-title">まだ履歴がありません</div><div class="empty-desc">CSVを読み込んで「📌 記録」を押すと<br>日々の推移グラフが表示されます</div></div>`;
+    return;
+  }
+
+  const effBase=baseDate||history[0].date;
+  const base=history.find(e=>e.date===effBase)||history[0];
+
+  // ─ 変動率比較グラフ ─
+  const pctData=history.map(e=>({
+    label:e.date.slice(5),
+    portfolio:base.totalValue>0?((e.totalValue-base.totalValue)/base.totalValue)*100:null,
+    nikkei:(base.nikkei&&e.nikkei)?((e.nikkei-base.nikkei)/base.nikkei)*100:null,
+    topix:(base.topix&&e.topix)?((e.topix-base.topix)/base.topix)*100:null,
+  }));
+
+  // 起点セレクト
+  const selOpts=history.map(e=>`<option value="${e.date}"${(baseDate||history[0].date)===e.date?" selected":""}>${e.date}</option>`).join("");
+
+  const trendCard=document.createElement("div");
+  trendCard.className="card";
+  trendCard.innerHTML=`
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:6px;flex-wrap:wrap;gap:6px">
+      <div>
+        <div class="card-title" style="margin-bottom:2px">変動率比較（起点=0%）</div>
+        <div style="font-size:10px;color:var(--faint)">ポートフォリオ vs 日経平均 vs TOPIX</div>
+      </div>
+      <div style="display:flex;align-items:center;gap:5px">
+        <span style="font-size:10px;color:var(--dim)">起点：</span>
+        <select onchange="baseDate=this.value||null;render()">
+          <option value="">最初</option>${selOpts}
+        </select>
+      </div>
+    </div>
+    <div class="legend">
+      <div class="legend-item"><div class="legend-line" style="background:#3b82f6"></div>ポートフォリオ</div>
+      <div class="legend-item"><div class="legend-line" style="background:#f59e0b;border-top:2px dashed #f59e0b;height:0"></div>日経平均</div>
+      <div class="legend-item"><div class="legend-line" style="background:#10b981;border-top:2px dashed #10b981;height:0"></div>TOPIX</div>
+    </div>
+    <canvas id="chart-pct" height="220"></canvas>
+  `;
+  main.appendChild(trendCard);
+
+  requestAnimationFrame(()=>{
+    const ctx=document.getElementById("chart-pct");
+    if(!ctx) return;
+    charts.pct=new Chart(ctx,{
+      type:"line",
+      data:{
+        labels:pctData.map(d=>d.label),
+        datasets:[
+          {label:"ポートフォリオ",data:pctData.map(d=>d.portfolio),borderColor:"#3b82f6",backgroundColor:"rgba(59,130,246,0.1)",borderWidth:2.5,pointRadius:3,pointBackgroundColor:"#3b82f6",tension:0.3,fill:true,spanGaps:true},
+          {label:"日経平均",data:pctData.map(d=>d.nikkei),borderColor:"#f59e0b",backgroundColor:"transparent",borderWidth:2,borderDash:[5,3],pointRadius:3,pointBackgroundColor:"#f59e0b",tension:0.3,spanGaps:true},
+          {label:"TOPIX",data:pctData.map(d=>d.topix),borderColor:"#10b981",backgroundColor:"transparent",borderWidth:2,borderDash:[3,3],pointRadius:3,pointBackgroundColor:"#10b981",tension:0.3,spanGaps:true},
+        ]
+      },
+      options:{
+        responsive:true,maintainAspectRatio:false,
+        plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>`${c.dataset.label}: ${c.raw!=null?fmtP(c.raw):"—"}`}}},
+        scales:{
+          x:{grid:{color:"#1e3a5f"},ticks:{color:"#64748b",font:{size:9}}},
+          y:{grid:{color:"#1e3a5f"},ticks:{color:"#64748b",font:{size:9},callback:v=>`${v>=0?"+":""}${v.toFixed(1)}%`},
+            afterDataLimits:ax=>{const m=Math.max(Math.abs(ax.min),Math.abs(ax.max),1);ax.min=-m*1.1;ax.max=m*1.1;}
+          }
+        },
+        annotation:{annotations:[{type:"line",yMin:0,yMax:0,borderColor:"#475569",borderWidth:1,borderDash:[4,4]}]}
+      }
+    });
+  });
+
+  // ─ 総資産推移 ─
+  const absCard=document.createElement("div");
+  absCard.className="card";
+  absCard.innerHTML=`<div class="card-title">総資産評価額の推移</div><div class="card-sub">${history.length}日分</div><canvas id="chart-abs" height="180"></canvas>`;
+  main.appendChild(absCard);
+  requestAnimationFrame(()=>{
+    const ctx=document.getElementById("chart-abs");
+    if(!ctx) return;
+    charts.abs=new Chart(ctx,{
+      type:"line",
+      data:{labels:history.map(e=>e.date.slice(5)),datasets:[{label:"総資産",data:history.map(e=>e.totalValue),borderColor:"#3b82f6",backgroundColor:"rgba(59,130,246,0.1)",borderWidth:2,pointRadius:3,fill:true,tension:0.3}]},
+      options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>fmtYF(c.raw)}}},scales:{x:{grid:{color:"#1e3a5f"},ticks:{color:"#64748b",font:{size:9}}},y:{grid:{color:"#1e3a5f"},ticks:{color:"#64748b",font:{size:9},callback:v=>fmtM(v)}}}}
+    });
+  });
+
+  // ─ 評価損益推移 ─
+  const pnlCard=document.createElement("div");
+  pnlCard.className="card";
+  pnlCard.innerHTML=`<div class="card-title">評価損益の推移</div><canvas id="chart-pnl" height="160"></canvas>`;
+  main.appendChild(pnlCard);
+  requestAnimationFrame(()=>{
+    const ctx=document.getElementById("chart-pnl");
+    if(!ctx) return;
+    const pnlData=history.map(e=>e.totalPnl);
+    const colors=pnlData.map(v=>v>=0?"rgba(16,185,129,0.15)":"rgba(239,68,68,0.15)");
+    charts.pnl=new Chart(ctx,{
+      type:"line",
+      data:{labels:history.map(e=>e.date.slice(5)),datasets:[{label:"評価損益",data:pnlData,borderColor:"#10b981",backgroundColor:colors,borderWidth:2,pointRadius:3,fill:true,tension:0.3}]},
+      options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>fmtYF(c.raw)}}},scales:{x:{grid:{color:"#1e3a5f"},ticks:{color:"#64748b",font:{size:9}}},y:{grid:{color:"#1e3a5f"},ticks:{color:"#64748b",font:{size:9},callback:v=>fmtM(v)}}}}
+    });
+  });
+
+  // ─ 日次変動 ─
+  if(history.length>1){
+    const dayCard=document.createElement("div");
+    dayCard.className="card";
+    dayCard.innerHTML=`<div class="card-title">日次変動額</div><canvas id="chart-day" height="140"></canvas>`;
+    main.appendChild(dayCard);
+    requestAnimationFrame(()=>{
+      const ctx=document.getElementById("chart-day");
+      if(!ctx) return;
+      const dayData=history.slice(1).map((e,i)=>e.totalValue-history[i].totalValue);
+      charts.day=new Chart(ctx,{
+        type:"bar",
+        data:{labels:history.slice(1).map(e=>e.date.slice(5)),datasets:[{label:"前日比",data:dayData,backgroundColor:dayData.map(v=>v>=0?"rgba(16,185,129,0.7)":"rgba(239,68,68,0.7)"),borderRadius:4}]},
+        options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>fmtYF(c.raw)}}},scales:{x:{grid:{color:"#1e3a5f"},ticks:{color:"#64748b",font:{size:9}}},y:{grid:{color:"#1e3a5f"},ticks:{color:"#64748b",font:{size:9},callback:v=>fmtM(v)}}}}
+      });
+    });
+  }
+
+  // ─ 履歴テーブル ─
+  const histCard=document.createElement("div");
+  histCard.className="card";
+  histCard.style.padding="0";
+  histCard.innerHTML=`
+    <div style="display:flex;justify-content:space-between;align-items:center;padding:12px 14px;border-bottom:1px solid var(--border)">
+      <div style="font-size:11px;color:var(--dim)">記録履歴（${history.length}件）<span style="font-size:10px;color:var(--faint);margin-left:6px">指数は直接編集可</span></div>
+      <button class="btn btn-ghost" style="padding:4px 10px;font-size:10px" onclick="clearHistory()">全削除</button>
+    </div>
+    <div style="overflow-x:auto">
+    <table class="tbl">
+      <thead><tr>
+        <th class="left">日付</th><th>総資産</th><th>損益</th><th>損益率</th><th>日経平均</th><th>TOPIX</th><th></th>
+      </tr></thead>
+      <tbody>
+      ${[...history].reverse().map(e=>`
+        <tr>
+          <td class="left" style="font-size:10px;color:var(--muted);white-space:nowrap">${e.date}</td>
+          <td style="color:var(--blue)">${fmtYF(e.totalValue)}</td>
+          <td style="color:${pnlColor(e.totalPnl)};font-weight:700">${(e.totalPnl>=0?"+":"")+fmtYF(e.totalPnl)}</td>
+          <td style="color:${pnlColor(e.pnlPct)}">${fmtP(e.pnlPct)}</td>
+          <td><input type="number" value="${e.nikkei||""}" placeholder="—" step="1"
+            onchange="updateIndex('${e.date}','nikkei',this.value)"
+            style="width:70px;padding:3px 5px;border-radius:4px;border:1px solid var(--border);background:var(--bg3);color:var(--muted);font-size:10px;text-align:right;font-family:'Courier New',monospace"></td>
+          <td><input type="number" value="${e.topix||""}" placeholder="—" step="0.01"
+            onchange="updateIndex('${e.date}','topix',this.value)"
+            style="width:60px;padding:3px 5px;border-radius:4px;border:1px solid var(--border);background:var(--bg3);color:var(--muted);font-size:10px;text-align:right;font-family:'Courier New',monospace"></td>
+          <td><button onclick="deleteEntry('${e.date}')" style="padding:3px 7px;border-radius:4px;border:none;background:#1e0f0f;color:var(--red);cursor:pointer;font-size:10px">✕</button></td>
+        </tr>`).join("")}
+      </tbody>
+    </table></div>
+  `;
+  main.appendChild(histCard);
+}
+
+// ══════════════════════════════════════════════════════
+// OVERVIEW TAB
+// ══════════════════════════════════════════════════════
+function renderOverview(main,filt,allH){
+  if(!allRows.length){main.innerHTML=`<div class="empty"><div class="empty-desc">CSVを読み込んでください</div></div>`;return;}
+
+  const sorted=[...filt].sort((a,b)=>b.totalPnl-a.totalPnl);
+  // 損益バー
+  const pnlCard=document.createElement("div"); pnlCard.className="card";
+  pnlCard.innerHTML=`<div class="card-title">銘柄別評価損益</div><canvas id="chart-overview-pnl" height="${Math.min(260,Math.max(140,sorted.length*14))}"></canvas>`;
+  main.appendChild(pnlCard);
+  requestAnimationFrame(()=>{
+    const ctx=document.getElementById("chart-overview-pnl"); if(!ctx) return;
+    charts.ovpnl=new Chart(ctx,{type:"bar",
+      data:{labels:sorted.map(h=>h.name.slice(0,7)),datasets:[{data:sorted.map(h=>h.totalPnl),backgroundColor:sorted.map(h=>h.totalPnl>=0?"rgba(16,185,129,0.7)":"rgba(239,68,68,0.7)"),borderRadius:4}]},
+      options:{responsive:true,maintainAspectRatio:false,indexAxis:"x",plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>fmtYF(c.raw)}}},
+        scales:{x:{grid:{color:"#1e3a5f"},ticks:{color:"#64748b",font:{size:8},maxRotation:35}},y:{grid:{color:"#1e3a5f"},ticks:{color:"#64748b",font:{size:9},callback:v=>fmtM(v)}}}}
+    });
+  });
+
+  // 損益率横棒
+  const pctSorted=[...filt].sort((a,b)=>b.pnlPct-a.pnlPct);
+  const pctCard=document.createElement("div"); pctCard.className="card";
+  pctCard.innerHTML=`<div class="card-title">評価損益率 (%)</div><canvas id="chart-overview-pct" height="${Math.min(300,Math.max(140,filt.length*22))}"></canvas>`;
+  main.appendChild(pctCard);
+  requestAnimationFrame(()=>{
+    const ctx=document.getElementById("chart-overview-pct"); if(!ctx) return;
+    charts.ovpct=new Chart(ctx,{type:"bar",
+      data:{labels:pctSorted.map(h=>h.name.slice(0,7)),datasets:[{data:pctSorted.map(h=>h.pnlPct),backgroundColor:pctSorted.map(h=>h.pnlPct>=0?"rgba(16,185,129,0.7)":"rgba(239,68,68,0.7)"),borderRadius:4}]},
+      options:{responsive:true,maintainAspectRatio:false,indexAxis:"y",plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>fmtP(c.raw)}}},
+        scales:{x:{grid:{color:"#1e3a5f"},ticks:{color:"#64748b",font:{size:9},callback:v=>`${v}%`}},y:{grid:{color:"#1e3a5f"},ticks:{color:"#64748b",font:{size:9}}}}}
+    });
+  });
+}
+
+// ══════════════════════════════════════════════════════
+// HOLDINGS TAB
+// ══════════════════════════════════════════════════════
+function renderHoldings(main,filt){
+  // フィルターバー
+  const fb=document.createElement("div"); fb.id="filter-bar";
+  fb.innerHTML=[["all","全て"],["spot","現物"],["margin","信用"]].map(([v,l])=>`
+    <button class="filter-btn ${typeFilter===v?"active":"inactive"}" onclick="typeFilter='${v}';render()">${l}</button>`).join("");
+  main.appendChild(fb);
+
+  if(!allRows.length){const e=document.createElement("div");e.className="empty";e.innerHTML=`<div class="empty-desc">CSVを読み込んでください</div>`;main.appendChild(e);return;}
+
+  const sorted2=[...filt].sort((a,b)=>{const v=(a[sortKey]??0)-(b[sortKey]??0);return sortAsc?v:-v;});
+  const card=document.createElement("div"); card.className="card"; card.style.padding="0";
+  const cols=[["totalQty","数量"],["avgCost","取得単価"],["price","現在値"],["totalValue","評価額"],["totalPnl","損益"],["pnlPct","損益率"]];
+
+  let html=`<div style="overflow-x:auto"><table class="tbl"><thead><tr>
+    <th class="left" style="padding-left:12px">銘柄</th>
+    <th style="text-align:center">区分</th>
+    ${cols.map(([k,l])=>`<th onclick="toggleSort('${k}')" style="color:${sortKey===k?"#60a5fa":"var(--dim)"}">${l}${sortKey===k?(sortAsc?"▲":"▼"):""}</th>`).join("")}
+    <th>ﾛｯﾄ</th>
+  </tr></thead><tbody>`;
+
+  for(const h of sorted2){
+    const k=`${h.code}_${h.type}`;
+    html+=`<tr onclick="toggleExpand('${k}')" style="cursor:pointer">
+      <td class="left" style="padding-left:12px"><div style="font-weight:600;color:var(--text)">${h.name}</div><div style="font-size:9px;color:var(--faint)">${h.code}</div></td>
+      <td style="text-align:center"><span class="badge badge-${h.type}">${h.type==="spot"?"現物":"信用"}</span></td>
+      <td>${h.totalQty.toLocaleString()}</td>
+      <td>${fmtYF(Math.round(h.avgCost))}</td>
+      <td>${fmtYF(h.price)}</td>
+      <td style="color:var(--blue)">${fmtYF(h.totalValue)}</td>
+      <td class="${h.totalPnl>=0?"pos":"neg"}">${(h.totalPnl>=0?"+":"")+fmtYF(h.totalPnl)}</td>
+      <td class="${h.pnlPct>=0?"pos":"neg"}">${fmtP(h.pnlPct)}</td>
+      <td style="text-align:center;color:var(--faint);font-size:10px">${h.lots.length>1?(expanded===k?"▲":`▼${h.lots.length}`):"—"}</td>
+    </tr>`;
+    if(expanded===k){
+      for(const lot of h.lots){
+        html+=`<tr class="lot-row">
+          <td class="left" style="padding-left:22px">${lot.date}</td><td></td>
+          <td>${lot.qty.toLocaleString()}</td><td>${fmtYF(lot.avgCost)}</td><td></td>
+          <td>${fmtYF(lot.value)}</td>
+          <td class="${lot.pnl>=0?"pos":"neg"}">${(lot.pnl>=0?"+":"")+fmtYF(lot.pnl)}</td>
+          <td colspan="3"></td></tr>`;
+      }
+    }
+  }
+  html+=`</tbody></table></div>`;
+  card.innerHTML=html; main.appendChild(card);
+}
+function toggleExpand(k){expanded=expanded===k?null:k;render();}
+function toggleSort(k){if(sortKey===k)sortAsc=!sortAsc;else{sortKey=k;sortAsc=false;}render();}
+
+// ══════════════════════════════════════════════════════
+// ALLOCATION TAB
+// ══════════════════════════════════════════════════════
+function renderAllocation(main,filt){
+  // フィルターバー
+  const fb=document.createElement("div"); fb.id="filter-bar";
+  fb.innerHTML=[["all","全て"],["spot","現物"],["margin","信用"]].map(([v,l])=>`
+    <button class="filter-btn ${typeFilter===v?"active":"inactive"}" onclick="typeFilter='${v}';render()">${l}</button>`).join("");
+  main.appendChild(fb);
+
+  if(!allRows.length){const e=document.createElement("div");e.className="empty";e.innerHTML=`<div class="empty-desc">CSVを読み込んでください</div>`;main.appendChild(e);return;}
+
+  // パイ
+  const pieCard=document.createElement("div"); pieCard.className="card";
+  pieCard.innerHTML=`<div class="card-title">評価額構成比</div><canvas id="chart-pie" height="220"></canvas>`;
+  main.appendChild(pieCard);
+  requestAnimationFrame(()=>{
+    const ctx=document.getElementById("chart-pie"); if(!ctx) return;
+    const top=filt.slice(0,14);
+    charts.pie=new Chart(ctx,{type:"doughnut",
+      data:{labels:top.map(h=>h.name.slice(0,8)),datasets:[{data:top.map(h=>h.totalValue),backgroundColor:COLORS,borderColor:"#060d1a",borderWidth:2}]},
+      options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:"right",labels:{color:"#94a3b8",font:{size:9},boxWidth:10}},tooltip:{callbacks:{label:c=>`${c.label}: ${fmtYF(c.raw)}`}}}}
+    });
+  });
+
+  // 評価額バー
+  const barCard=document.createElement("div"); barCard.className="card";
+  const sortedVal=[...filt].sort((a,b)=>b.totalValue-a.totalValue);
+  barCard.innerHTML=`<div class="card-title">銘柄別評価額</div><canvas id="chart-alloc-bar" height="${Math.max(200,filt.length*22)}"></canvas>`;
+  main.appendChild(barCard);
+  requestAnimationFrame(()=>{
+    const ctx=document.getElementById("chart-alloc-bar"); if(!ctx) return;
+    charts.allocbar=new Chart(ctx,{type:"bar",
+      data:{labels:sortedVal.map(h=>h.name.slice(0,8)),datasets:[{data:sortedVal.map(h=>h.totalValue),backgroundColor:COLORS,borderRadius:4}]},
+      options:{responsive:true,maintainAspectRatio:false,indexAxis:"y",plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>fmtYF(c.raw)}}},
+        scales:{x:{grid:{color:"#1e3a5f"},ticks:{color:"#64748b",font:{size:9},callback:v=>fmtM(v)}},y:{grid:{color:"#1e3a5f"},ticks:{color:"#64748b",font:{size:9}}}}}
+    });
+  });
+}
+</script>
+</body>
+</html>
